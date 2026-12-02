@@ -104,7 +104,24 @@ FROM (
     -- excluia bloqueadas pero el universo no tenia ninguna. Lo siembra el
     -- arquetipo ARQ 59.
     CAST(COALESCE(bloqueado, 0)         AS SMALLINT) AS bloqueado
-  FROM bdm_stage.relacion_persona_ubicacion
+  -- Fase 1 (incidente de PDN, query 2847210): se lee la BASE MATERIALIZADA, no
+  -- la tabla de semillas. La construye una vez por lote
+  -- bdm_datos.sp_preparar_base_contacto_mock, espejo del edf. Aqui no hay
+  -- beneficio que medir -- el mock no tiene volumen --: lo que se prueba es la
+  -- PLOMERIA, que es lo unico que la bateria puede probar. El UNION ALL de
+  -- abajo NO se toca, por la misma razon que en la via real: el motor de la R2
+  -- escribe rpu_generada_mock DURANTE la corrida.
+  --
+  -- SOLO SE CABLEA ESTA DE LAS TRES HERMANAS, y es una desviacion deliberada
+  -- del plan. v_mock_ubicacion_estandarizada y v_mock_direccion_fisica leen
+  -- bdm_stage.ubicacion_estandarizada y bdm_stage.direccion_fisica para sacar
+  -- seis columnas que v_mock_contacto_direccion expone como NULL casteado:
+  -- tipo_ubicacion, y las cuatro de via mas numero_puerta, que son EL CRITERIO
+  -- DE LA REGLA 3 (SLCOPRBA-1355 las saco de constantes nulas justo para que
+  -- R3 tuviera con que comparar). Cablearlas a la base las devolveria a NULL y
+  -- tumbaria R3-01..R3-10 sin que falte una sola fila. En la via real no pasa:
+  -- alli esas seis SI viajan en v_xpm_contacto_direccion.
+  FROM bdm_tempo.stg_mock_base_contacto
   UNION ALL
   SELECT
     CAST(cod_dw_persona_ubic            AS BIGINT),
@@ -310,7 +327,29 @@ SELECT
   ubi.latitud,
   ubi.longitud,
   rpu.cod_tipo_ident_fte,
-  rpu.lote
+  rpu.lote,
+  -- Fase 1: el indicador viaja en la base, al contrario que en la via real,
+  -- donde es NULL constante. Aqui esta SEMBRADO (arquetipo YA_UNIF,
+  -- seed_mock_matriz.sql:63) y es el unico portador de ese caso: al arrancar
+  -- un FULL, unificacion_direccion_mock esta truncada y el LEFT JOIN de
+  -- v_mock_relacion_persona_ubicacion no aporta nada. Si esta columna no
+  -- llegara a la base, YA_UNIF dejaria de certificar que "las direcciones ya
+  -- unificadas no deben volver a tomarse", y lo haria EN SILENCIO: sin perder
+  -- una fila y sin un error.
+  CAST(rpu.ind_unificacion AS INTEGER)       AS ind_unificacion,
+  -- Fase 1 (incidente de PDN, query 2847210): FALTABA, y no era deuda
+  -- cosmetica. La vista real declara 29 columnas y esta declaraba 28: la que
+  -- faltaba es justo la del filtro que la Fase 1 adelanta, de modo que
+  -- sp_preparar_base_contacto_mock -- ya desplegado -- hacia
+  -- WHERE COALESCE(bloqueado, 0) = 0 contra una vista que no la expone.
+  -- No es codigo muerto que sobra: es un error semantico que validar.sh no ve
+  -- (las comillas cuadran y la sintaxis es valida) y que solo revienta al
+  -- EJECUTAR el SP. Misma clase que anadir una columna al insumo real y no al
+  -- espejo (SLCOPRBA-1355).
+  -- Sale de la tabla base, como en v_mock_relacion_persona_ubicacion: la
+  -- siembra el ARQ 59. INTEGER porque la real es un CASE de 1/0; la vista de
+  -- RPU la castea a SMALLINT despues, igual que en la via real.
+  CAST(COALESCE(rpu.bloqueado, 0) AS INTEGER) AS bloqueado
 FROM bdm_stage.relacion_persona_ubicacion rpu
 JOIN bdm_stage.ubicacion_estandarizada ubi
   ON rpu.cod_dw_ubic = ubi.cod_dw_ubic

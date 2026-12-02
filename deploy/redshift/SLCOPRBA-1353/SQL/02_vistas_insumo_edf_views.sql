@@ -208,6 +208,20 @@ SELECT
   CAST(NULLIF(TRIM(loc."location.val.personidtype"::VARCHAR), '') AS VARCHAR(20))
     AS cod_tipo_ident_fte,
   CAST(NULL AS INTEGER) AS lote,
+  -- Fase 1 (incidente de PDN, query 2847210): COLUMNA NUEVA, y aqui es NULL
+  -- constante a proposito. El datashare no publica el indicador: en la via
+  -- real ind_unificacion se DERIVA de bdm_datos.unificacion_direccion, con el
+  -- LEFT JOIN que hace v_xpm_relacion_persona_ubicacion, y su rama del
+  -- datashare siempre aporto NULL. Existe para que la base materializada
+  -- tenga las MISMAS columnas que su espejo mock, donde no es NULL: alli el
+  -- indicador viene SEMBRADO en la tabla base (arquetipo YA_UNIF,
+  -- seed_mock_matriz.sql:63) y es el unico portador del caso, porque al
+  -- arrancar un FULL unificacion_direccion_mock esta truncada y el join no
+  -- aporta nada. Sin esta columna el espejo mock no puede leer la base y el
+  -- arquetipo YA_UNIF dejaria de certificar nada.
+  -- Mismo criterio con el que latitud y longitud se exponen como NULL aqui y
+  -- con dato en el mock: la forma la fija el contrato, no la fuente.
+  CAST(NULL AS INTEGER) AS ind_unificacion,
   -- 2026-10-20 (D-EDF-01): bloqueado si se cumple cualquiera de las dos.
   --   * SUSCRIPTOR BLOQUEADO: el reporte trae razon de bloqueo distinta de
   --     vacio y de '0'. Es el blockReason del suscriptor (subscriber.json) y
@@ -361,12 +375,24 @@ FROM (
     CAST(cod_dw_ubic                    AS BIGINT)   AS cod_dw_ubic,
     CAST(cod_dw_direccion_fisica        AS BIGINT)   AS cod_dw_direccion_fisica,
     CAST(cod_dw_tipo_ubicacion_dir      AS INTEGER)  AS cod_dw_tipo_ubicacion_dir,
-    CAST(NULL                           AS INTEGER)  AS ind_unificacion,
+    -- Fase 1: sale de la base, que lo trae como NULL constante en la via real.
+    -- El valor no cambia; lo que se gana es que esta rama y la del espejo mock
+    -- vuelven a ser el MISMO texto bajo sustitucion de fuentes.
+    CAST(ind_unificacion                AS INTEGER)  AS ind_unificacion,
     CAST(fecha_relacion_persona_ubicaci AS DATE)     AS fecha_relacion_persona_ubicaci,
     CAST(lote                           AS INTEGER)  AS lote,
     CAST(cod_tipo_ident_fte          AS VARCHAR(20)) AS cod_tipo_ident_fte,
     CAST(bloqueado                      AS SMALLINT) AS bloqueado
-  FROM bdm_tempo.v_xpm_contacto_direccion
+  -- Fase 1 (incidente de PDN, query 2847210): se lee la BASE MATERIALIZADA y
+  -- ya filtrada por bloqueo, no la vista. La construye una vez por lote
+  -- bdm_datos.sp_preparar_base_contacto_edf, que llaman los tres
+  -- orquestadores al abrir. Medido en PDN: v_xpm_contacto_direccion devuelve
+  -- 1.686.291.633 filas y las tres vistas hermanas la derivaban cada una por
+  -- su cuenta -- cuatro escaneos de xpm_location_val_contactinformations en
+  -- una sola sentencia. El UNION ALL de abajo NO se toca: el motor de la R2
+  -- escribe rpu_generada / direccion_fisica_generada DURANTE la corrida y por
+  -- eso no se pueden fotografiar.
+  FROM bdm_tempo.stg_base_contacto
   UNION ALL
   SELECT
     CAST(cod_dw_persona_ubic            AS BIGINT),
@@ -450,7 +476,9 @@ FROM ( SELECT cd0.*,
               ROW_NUMBER() OVER (PARTITION BY cd0.cod_dw_ubic
                                  ORDER BY cd0.cod_dw_persona_ubic) AS rn_ubic,
               MAX(cd0.score_estandarizacion) OVER (PARTITION BY cd0.cod_dw_ubic) AS score_ubic
-         FROM bdm_tempo.v_xpm_contacto_direccion cd0 ) cd
+-- Fase 1: la base materializada y ya filtrada, no la vista. Ver la nota de
+-- v_xpm_relacion_persona_ubicacion.
+         FROM bdm_tempo.stg_base_contacto cd0 ) cd
 LEFT JOIN (
   SELECT cod_dw_ubic, latitud, longitud
   FROM ( SELECT cod_dw_ubic, latitud, longitud,
@@ -496,7 +524,16 @@ FROM (
     via_generadora, numero_puerta,
     CAST(cod_dw_ubic             AS BIGINT)  AS cod_dw_ubic,
     CAST(0                       AS INTEGER) AS generada_enriquecida
-  FROM bdm_tempo.v_xpm_contacto_direccion
+  -- Fase 1 (incidente de PDN, query 2847210): se lee la BASE MATERIALIZADA y
+  -- ya filtrada por bloqueo, no la vista. La construye una vez por lote
+  -- bdm_datos.sp_preparar_base_contacto_edf, que llaman los tres
+  -- orquestadores al abrir. Medido en PDN: v_xpm_contacto_direccion devuelve
+  -- 1.686.291.633 filas y las tres vistas hermanas la derivaban cada una por
+  -- su cuenta -- cuatro escaneos de xpm_location_val_contactinformations en
+  -- una sola sentencia. El UNION ALL de abajo NO se toca: el motor de la R2
+  -- escribe rpu_generada / direccion_fisica_generada DURANTE la corrida y por
+  -- eso no se pueden fotografiar.
+  FROM bdm_tempo.stg_base_contacto
   UNION ALL
   SELECT
     CAST(cod_dw_direccion_fisica AS BIGINT),
