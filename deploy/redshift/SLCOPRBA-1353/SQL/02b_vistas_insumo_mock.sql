@@ -360,10 +360,35 @@ WITH NO SCHEMA BINDING;
 CREATE OR REPLACE VIEW bdm_tempo.v_mock_contacto_canal AS
 SELECT
   cod_dw_persona_ubic,
+  -- SLCOPRBA-1449 (tanda B, D-ORD-10): espejo de cod_dw_contacto_propio.
+  -- La fuente mock no tiene ci.id ni ci.index, de modo que la llave se deriva
+  -- de lo que SI identifica un contacto en bdm_stage.contacto_canal: la
+  -- direccion a la que se vincula, el tipo y el valor. El seed siembra un
+  -- solo contacto por (direccion, tipo), asi que el par ya bastaria; el valor
+  -- entra para que la llave siga siendo unica si algun dia se siembran dos.
+  FNV_HASH(CAST(cod_dw_persona_ubic AS VARCHAR) || ':'
+           || COALESCE(contact_type, '') || ':'
+           || COALESCE(valor_contacto, ''))      AS cod_dw_contacto_propio,
   id_buro_persona,
   cod_pin_persona,
   contact_type,
   valor_contacto,
+  -- SLCOPRBA-1449: EL CANAL FALTABA EN EL ESPEJO Y LA VISTA REAL SI LO TIENE
+  -- (03_vistas_contacto_canal_edf_views.sql, columna canal). Era una
+  -- divergencia de PARIDAD preexistente, invisible porque el unico lector del
+  -- espejo -- sp_ordenamiento_preparar_insumos_mock.sql:375 -- filtra por
+  -- contact_type y no por canal. La regla se copia literal de la real: el
+  -- catalogo dice el USO del numero, no si es fijo o celular, de modo que un
+  -- 4, 5, 6 o 13 con diez digitos que empieza por 3 es movil.
+  CAST(CASE
+    WHEN contact_type IN ('1', '2', '3', '7', '8')                  THEN 'DIR'
+    WHEN contact_type = '9'                                         THEN 'CEL'
+    WHEN contact_type IN ('10', '14')                               THEN 'EMA'
+    WHEN contact_type IN ('4', '5', '6', '13')
+     AND LEN(valor_contacto) = 10
+     AND LEFT(valor_contacto, 1) = '3'                              THEN 'CEL'
+    WHEN contact_type IN ('4', '5', '6', '13')                      THEN 'TEL'
+  END AS VARCHAR(3))                                   AS canal,
   texto_ubicacion_vinculo,
   cod_dane_ciudad,
   fecha_contacto,

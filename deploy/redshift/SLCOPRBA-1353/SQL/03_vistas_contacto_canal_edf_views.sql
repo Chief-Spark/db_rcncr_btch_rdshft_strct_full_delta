@@ -35,6 +35,20 @@ SELECT
        THEN FNV_HASH(CAST(ci.id AS VARCHAR) || ':' || CAST(ci."index" AS VARCHAR))
        ELSE COALESCE(dir.cod_rpu_dir, FNV_HASH(CAST(ci.id AS VARCHAR) || ':' || CAST(ci."index" AS VARCHAR)))
   END AS cod_dw_persona_ubic,
+  -- SLCOPRBA-1449 (tanda B, D-ORD-10): LA LLAVE PROPIA DE CADA CONTACTO, que
+  -- es la que el comentario de arriba dejaba apuntada. cod_dw_persona_ubic
+  -- apunta a la DIRECCION del mismo reporte a proposito, de modo que un
+  -- telefono y la direccion que lo acompana comparten valor: sirve para
+  -- enlazarlos y NO sirve como identidad. Novedades necesita las dos --
+  -- la propia para que mat_info_ubicacion.id siga siendo unico cuando los
+  -- canales entren como filas, y la de la direccion para heredar su
+  -- geografia y para unir el orden de prioridad.
+  --
+  -- SE ANADE, NO SE CAMBIA NADA: las columnas existentes quedan igual, byte
+  -- a byte, de modo que los cinco SP del Ordenamiento que ya leen esta vista
+  -- no se enteran.
+  FNV_HASH(CAST(ci.id AS VARCHAR) || ':' || CAST(ci."index" AS VARCHAR))
+    AS cod_dw_contacto_propio,
   FNV_HASH(xpm.pin) AS id_buro_persona,
   CAST(xpm.pin AS BIGINT) AS cod_pin_persona,
   NULLIF(TRIM(ci."location.val.contactinformations.val.contacttype"::VARCHAR), '') AS contact_type,
