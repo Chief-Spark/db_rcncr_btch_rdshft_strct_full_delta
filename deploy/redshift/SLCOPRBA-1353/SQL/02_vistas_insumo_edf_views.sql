@@ -279,6 +279,26 @@ SELECT
   CAST(CASE WHEN TRIM(COALESCE(ci."location.val.contactinformations.val.contactzipcode"::VARCHAR, '')) ~ '^[0-9]{6}$'
             THEN TRIM(ci."location.val.contactinformations.val.contactzipcode"::VARCHAR)
        END AS VARCHAR(20))                                            AS codigo_postal,
+  -- localidad: SE LLAMA 'contactburroughs' Y POR ESO NO APARECIA. La busqueda
+  -- por palabra -- localidad / locality / comuna -- daba cero y de ahi salio
+  -- la frase "no existe en edf_views", que era FALSA: el nombre es el ingles
+  -- borough. Listadas las 27 columnas de la tabla aparecio sola, y el dato no
+  -- admite lectura alternativa -- Suba, Kennedy, Engativa, Usaquen,
+  -- Chapinero, Bosa, Puente Aranda, Fontibon, Ciudad Bolivar, Santa Fe, Los
+  -- Martires, Rafael Uribe: son las localidades de Bogota, literalmente.
+  -- Medido en DEV: 53.156 de 1.067.672 con valor, menos 16.987 'Sin Dato',
+  -- quedan 36.169 reales (3,4%) en 27 valores distintos.
+  -- OJO: entre esos 27 se cuelan CIUDADES ('Cali', 5.761 filas), de modo que
+  -- la columna mezcla granos en el origen. Se porta tal cual: el contrato
+  -- pide el texto que el origen reporta, y filtrar por una lista de
+  -- localidades seria inventar un catalogo que el legado no tiene.
+  -- LA LECCION: una busqueda por PALABRA no mide el universo. Lo que lo mide
+  -- es listar las columnas de la tabla, igual que en Confluence lo que
+  -- encontro la pagina fue buscar por el termino de NEGOCIO y no por el
+  -- nombre de la vista.
+  CAST(NULLIF(NULLIF(
+         TRIM(COALESCE(ci."location.val.contactinformations.val.contactburroughs"::VARCHAR, '')),
+         ''), 'Sin Dato') AS VARCHAR(100))                            AS localidad,
   -- estrato: el dominio son 1..6 y el origen trae '00' de centinela -- 823 de
   -- los 1.534 con valor en DEV --, ademas de ceros de cabeza ('06'). Se
   -- normaliza a un digito, que es como lo declara el contrato.
@@ -529,6 +549,7 @@ SELECT
   -- (rn_ubic = 1), igual que el texto y la ciudad.
   cd.barrio,
   cd.codigo_postal,
+  cd.localidad,
   cd.estrato,
   COALESCE(cd.latitud,  g.latitud)  AS latitud,
   COALESCE(cd.longitud, g.longitud) AS longitud

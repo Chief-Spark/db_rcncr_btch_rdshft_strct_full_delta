@@ -197,6 +197,7 @@ SELECT
   -- menos revienta al EJECUTAR el SP, no al crearlo, y validar.sh no lo ve.
   CAST(NULL AS VARCHAR(100)) AS barrio,
   CAST(NULL AS VARCHAR(20))  AS codigo_postal,
+  CAST(NULL AS VARCHAR(100)) AS localidad,
   CAST(NULL AS VARCHAR(10))  AS estrato,
   COALESCE(ubi.latitud,  CAST(g.latitud  AS DECIMAL(12,8))) AS latitud,
   COALESCE(ubi.longitud, CAST(g.longitud AS DECIMAL(12,8))) AS longitud
@@ -365,6 +366,7 @@ SELECT
   -- menos revienta al EJECUTAR el SP, no al crearlo, y validar.sh no lo ve.
   CAST(NULL AS VARCHAR(100)) AS barrio,
   CAST(NULL AS VARCHAR(20))  AS codigo_postal,
+  CAST(NULL AS VARCHAR(100)) AS localidad,
   CAST(NULL AS VARCHAR(10))  AS estrato
 FROM bdm_stage.relacion_persona_ubicacion rpu
 JOIN bdm_stage.ubicacion_estandarizada ubi
