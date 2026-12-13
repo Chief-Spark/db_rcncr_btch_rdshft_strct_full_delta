@@ -514,6 +514,41 @@ else
   ok "todo cast de texto a entero lleva guarda de longitud"
 fi
 
+
+# ------------------------------------------------------------
+# 13. Ningun DROP SCHEMA, con CASCADE o sin el
+# ------------------------------------------------------------
+# POR QUE EXISTE, Y ES LA MAS CARA DE LAS LECCIONES QUE CODIFICA ESTE SCRIPT:
+# los tres esquemas son COMPARTIDOS y ningun repo puede borrarlos. Los dos
+# incidentes son el mismo error por extremos opuestos:
+#
+#   DEV #256   DROP SCHEMA bdm_datos CASCADE desde strct arraso los SP de pgm
+#              y dejo a dt cayendo con 42883.
+#   DEV #422   DROP SCHEMA bdm_stage SIN CASCADE no arraso nada, pero ABORTO
+#              el rollback con 2BP01 -- bdm_stage tiene los tres wrappers GEO
+#              de pgm y los objetos del sandbox PP9999 -- y mato el build en
+#              RLLBCK_FINAL, donde no hay catchError.
+#
+# El argumento de que "sin CASCADE falla en vez de arrasar, que es la
+# propiedad que se quiere de un rollback" es FALSO: un rollback que aborta es
+# un build rojo. Las dos variantes son malas y la buena es no borrar el
+# esquema.
+#
+# Y NO HACIA FALTA PARA LA SIMETRIA: la guarda CREATE SCHEMA IF NOT EXISTS de
+# RevSQL/02a corre en el RLLBCK_PRECHECK, antes de que se tome DDL_1, asi que
+# el esquema aparece en las dos fotos y DDL_1 vs DDL_3 cuadra sin dropearlo.
+#
+# Solo mira sentencias: el patron ancla a principio de linea, de modo que las
+# decenas de comentarios que citan los dos incidentes no avisan.
+echo "13) ningun DROP SCHEMA (DEV #256 con CASCADE, DEV #422 sin CASCADE)"
+SCH=$(grep -rnE '^[[:space:]]*DROP[[:space:]]+SCHEMA' "$ROOT" --include='*.sql' 2>/dev/null)
+if [ -n "$SCH" ]; then
+  bad "DROP SCHEMA prohibido: los tres esquemas son compartidos"
+  printf '%s\n' "$SCH" | sed 's|^|        |'
+else
+  ok "ningun esquema se borra"
+fi
+
 echo
 if [ $FAIL -ne 0 ]; then echo "RESULTADO: FALLA"; exit 1; fi
 [ $WARN -ne 0 ] && echo "RESULTADO: OK (con avisos)" || echo "RESULTADO: OK"
