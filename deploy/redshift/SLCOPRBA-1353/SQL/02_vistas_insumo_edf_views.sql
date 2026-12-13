@@ -239,7 +239,60 @@ SELECT
   -- Los SP excluyen el id entero con anti-join, como el legado.
   CASE WHEN COALESCE(NULLIF(TRIM(loc."location.val.blockreason"::VARCHAR), ''), '0') <> '0'
          OR cbq.ba_id IS NOT NULL
-       THEN 1 ELSE 0 END AS bloqueado
+       THEN 1 ELSE 0 END AS bloqueado,
+  -- 2026-12-13 (SLCOPRBA-1449): TRES COLUMNAS QUE EDF SI PUBLICA Y QUE NADIE
+  -- HABIA BUSCADO. Las tres salian como CAST(NULL) en la etapa 9 de Novedades
+  -- -- "BLOQUEADA: contrato GEO sin pinar" y "sin columna de origen"
+  -- (sp_novedades_ubicacion_edf.sql:473-476) -- y las tres estan en el
+  -- catalogo de DEV: docs/edf_views/svv_all_columns_2026-10-20.csv, medido,
+  -- no supuesto. Las dos primeras cuelgan de ci y el estrato de loc, que YA
+  -- estan en el FROM: cero joins nuevos y cero coste de plan.
+  --
+  -- CADA UNA LLEVA GUARDA DE FORMA, Y ESO ES LO QUE LAS HACE SEGURAS EN LOS
+  -- DOS AMBIENTES. La cobertura de DEV no puede decidir esto: es una muestra
+  -- y en PDN sera otra. Lo que NO cambia con el volumen es la FORMA del
+  -- valor, de modo que la guarda filtra la basura aqui y alli por igual, y lo
+  -- que no pasa queda en NULL -- que es exactamente lo que hay hoy, o sea
+  -- cero regresion. Es la leccion del indicativo al reves: alli el plan B se
+  -- descarto por poner un valor PROBABLE donde no habia dato.
+  --
+  -- EL CAST NO ES OPCIONAL: toda columna de texto del datashare llega como
+  -- character varying(16383), sin el ancho de su dominio, y el destino es
+  -- VARCHAR(100)/(20)/(10) (30_ddl_novedades.sql:101-104). Es la regla que
+  -- dejo el defecto de info_basica. Y ninguna castea a ENTERO, de modo que la
+  -- familia D-DEMO-01 no aplica: el estrato se compara como TEXTO contra seis
+  -- literales y no hay cast que pueda desbordar.
+  --
+  -- barrio: medido en DEV, 79.146 de 1.067.672 traen valor, de los que 16.998
+  -- son 'Sin Dato' y 1.727 'NO DETERMINADO' -- centinelas del origen, no
+  -- barrios --, asi que quedan 60.421 reales, el 5,7%.
+  CAST(NULLIF(NULLIF(NULLIF(
+         UPPER(TRIM(COALESCE(ci."location.val.contactinformations.val.contactneighborhood"::VARCHAR, ''))),
+         ''), 'SIN DATO'), 'NO DETERMINADO') AS VARCHAR(100))         AS barrio,
+  -- codigo_postal: EL CAMPO DE EDF NO TRAE CODIGOS POSTALES HOY, y eso no es
+  -- cuestion de volumen. El postal colombiano son SEIS digitos (Bogota
+  -- 110111) y en DEV los 52.290 con valor son 12.329 ceros mas valores de 5,
+  -- 4, 3 y 2 digitos: 25754, 25290 y 25175 son el DANE de Cundinamarca, no un
+  -- postal. La guarda de seis digitos los deja en NULL, que es lo correcto --
+  -- poblar la columna del contrato con un DANE es peor que dejarla vacia --,
+  -- y si PDN trae postales de verdad entran solos, sin tocar codigo.
+  CAST(CASE WHEN TRIM(COALESCE(ci."location.val.contactinformations.val.contactzipcode"::VARCHAR, '')) ~ '^[0-9]{6}$'
+            THEN TRIM(ci."location.val.contactinformations.val.contactzipcode"::VARCHAR)
+       END AS VARCHAR(20))                                            AS codigo_postal,
+  -- estrato: el dominio son 1..6 y el origen trae '00' de centinela -- 823 de
+  -- los 1.534 con valor en DEV --, ademas de ceros de cabeza ('06'). Se
+  -- normaliza a un digito, que es como lo declara el contrato.
+  -- LA FUENTE DEL LEGADO PARA ESTA COLUMNA ES EL CONTRATO GEO
+  -- (Salida_Geo.pdf), NO EDF, y bdm_datos.geo_atributos ya declara barrio y
+  -- estrato (03_ddl_geo.sql:76-77). Lo correcto aguas abajo es COALESCE con
+  -- GEO delante; NO se hace en este commit porque la subconsulta 'g' de
+  -- v_xpm_ubicacion_estandarizada filtra por coordenada no nula y ampliarla
+  -- cambiaria que fila gana su ROW_NUMBER, o sea latitud y longitud, que
+  -- estan certificadas. Queda anotado como trabajo abierto, no como olvido.
+  CAST(CASE WHEN LTRIM(TRIM(COALESCE(loc."location.val.stratum"::VARCHAR, '')), '0')
+                 IN ('1','2','3','4','5','6')
+            THEN LTRIM(TRIM(loc."location.val.stratum"::VARCHAR), '0')
+       END AS VARCHAR(10))                                            AS estrato
 FROM ds_dba_rncr_batch.edf_views.xpm xpm
 INNER JOIN ds_dba_rncr_batch.edf_views.xpm_location loc
   ON xpm.location = loc.id
@@ -470,6 +523,13 @@ SELECT
   cd.municipio,
   cd.tipo_ubicacion,
   cd.cod_dw_tipo_ubicacion_dir AS cod_dw_tipo_ubicacion,
+  -- 2026-12-13 (SLCOPRBA-1449): las tres de EDF, ya con su guarda de forma
+  -- puesta en v_xpm_contacto_direccion. Aqui solo se reexponen al grano del
+  -- LUGAR, que es el que toma la fila de menor cod_dw_persona_ubic
+  -- (rn_ubic = 1), igual que el texto y la ciudad.
+  cd.barrio,
+  cd.codigo_postal,
+  cd.estrato,
   COALESCE(cd.latitud,  g.latitud)  AS latitud,
   COALESCE(cd.longitud, g.longitud) AS longitud
 FROM ( SELECT cd0.*,

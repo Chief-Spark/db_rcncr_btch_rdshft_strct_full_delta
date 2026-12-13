@@ -190,6 +190,14 @@ SELECT
   ubi.municipio,
   ubi.tipo_ubicacion,
   CAST(NULL AS INTEGER) AS cod_dw_tipo_ubicacion,
+  -- 2026-12-13 (SLCOPRBA-1449): paridad de columnas con la vista real, que
+  -- las expone desde el datashare con guarda de forma. El mock no las siembra
+  -- -- el alcance de esta tanda es la via REAL --, pero la columna tiene que
+  -- existir con el mismo nombre, tipo y orden: un espejo con una columna de
+  -- menos revienta al EJECUTAR el SP, no al crearlo, y validar.sh no lo ve.
+  CAST(NULL AS VARCHAR(100)) AS barrio,
+  CAST(NULL AS VARCHAR(20))  AS codigo_postal,
+  CAST(NULL AS VARCHAR(10))  AS estrato,
   COALESCE(ubi.latitud,  CAST(g.latitud  AS DECIMAL(12,8))) AS latitud,
   COALESCE(ubi.longitud, CAST(g.longitud AS DECIMAL(12,8))) AS longitud
 FROM bdm_stage.ubicacion_estandarizada ubi
@@ -349,7 +357,15 @@ SELECT
   -- Sale de la tabla base, como en v_mock_relacion_persona_ubicacion: la
   -- siembra el ARQ 59. INTEGER porque la real es un CASE de 1/0; la vista de
   -- RPU la castea a SMALLINT despues, igual que en la via real.
-  CAST(COALESCE(rpu.bloqueado, 0) AS INTEGER) AS bloqueado
+  CAST(COALESCE(rpu.bloqueado, 0) AS INTEGER) AS bloqueado,
+  -- 2026-12-13 (SLCOPRBA-1449): paridad de columnas con la vista real, que
+  -- las expone desde el datashare con guarda de forma. El mock no las siembra
+  -- -- el alcance de esta tanda es la via REAL --, pero la columna tiene que
+  -- existir con el mismo nombre, tipo y orden: un espejo con una columna de
+  -- menos revienta al EJECUTAR el SP, no al crearlo, y validar.sh no lo ve.
+  CAST(NULL AS VARCHAR(100)) AS barrio,
+  CAST(NULL AS VARCHAR(20))  AS codigo_postal,
+  CAST(NULL AS VARCHAR(10))  AS estrato
 FROM bdm_stage.relacion_persona_ubicacion rpu
 JOIN bdm_stage.ubicacion_estandarizada ubi
   ON rpu.cod_dw_ubic = ubi.cod_dw_ubic
