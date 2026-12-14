@@ -15,6 +15,7 @@
 31_rollback_ddl_nov_control.sql
 30b_rollback_ddl_novedades_mock.sql
 30_rollback_ddl_novedades.sql
+29_rollback_ddl_catalogo_actividad_econo_ciiu.sql
 28_rollback_ddl_catalogo_tipo_pto_int.sql
 27_rollback_ddl_catalogo_hom_tipo_pto_int.sql
 26_rollback_ddl_catalogo_movilidad.sql

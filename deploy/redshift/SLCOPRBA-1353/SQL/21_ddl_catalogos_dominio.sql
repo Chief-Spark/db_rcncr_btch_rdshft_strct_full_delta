@@ -19,9 +19,12 @@
 -- Los dos cambian resultados de procesos ya certificados. Decision tomada:
 -- documentar, no corregir. Ver docs/HALLAZGOS_CATALOGOS_REALES.md en dt.
 --
--- NO se cargan V_Cod_Entrega_Dato ni V_Geografia: llegaron TRUNCADOS a 1000
--- filas exactas (Geografia se corta en Santander). Un catalogo geografico a
--- medias no da error: da joins que no casan, en silencio.
+-- NO se cargan V_Cod_Entrega_Dato ni V_Geografia. La primera entrega llego
+-- TRUNCADA a 1000 filas exactas; el 2026-12-14 John Bueno las reentrego
+-- COMPLETAS (46.787 y 8.017 filas, llave unica) y estan en
+-- dt/docs/legado_teradata/reconocer/catalogos/. Siguen sin cargarse porque
+-- ningun SP portado las lee: CODIGO_DANE, CIUDAD y DEPARTAMENTO salen del
+-- datashare. Se cargan el dia que un dominio las necesite.
 -- ============================================================
 
 -- catalogo_fuente -- origen REC_VISTA.V_Fuente
