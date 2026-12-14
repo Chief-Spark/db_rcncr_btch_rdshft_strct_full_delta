@@ -1,4 +1,15 @@
 -- ============================================================
+-- ------------------------------------------------------------
+-- TOPE DE 1.200 CELDAS DEL SNAPSHOT (job DEV/DATABASE #1205, 2026-12-14).
+-- Este archivo suma 4 columnas y el DDL_2 cruzo el tope ([REDSHIFT:340]):
+-- DDL_1 verde y DDL_2 rojo, el mismo patron del 2026-11-16. Para hacer
+-- sitio SALEN DEL PAQUETE los cuatro catalogos de 21_ddl_catalogos_dominio
+-- (catalogo_fuente, catalogo_gestion_registro, catalogo_razon_bloqueo,
+-- catalogo_fuente_dato: 29 columnas). Auditados en los 20 repos: ni un
+-- lector ni un escritor fuera de su propio DDL. Los CSV originales siguen en
+-- dt/docs/legado_teradata/reconocer/catalogos/ y se recargan el dia que un
+-- SP los lea. En DEV/QA las tablas ya creadas se quedan: no se borran.
+-- ------------------------------------------------------------
 -- 29_ddl_catalogo_actividad_econo_ciiu.sql
 -- 2026-12-14. Catalogo V_ACTIVIDAD_ECONO_CIIU del Teradata de origen.
 -- (repo strct / db_rcncr_btch_rdshft_strct)
