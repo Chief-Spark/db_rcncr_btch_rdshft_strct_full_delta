@@ -183,8 +183,8 @@ FROM (
   SELECT 'TEST', 'delimiter',            '|'                                                                            UNION ALL
   SELECT 'TEST', 'compression',          'GZIP'                                                                         UNION ALL
   SELECT 'TEST', 'null_string',          '\N'                                                                           UNION ALL
-  SELECT 'TEST', 'bucket',               'test-667397050561-rcncr-ws5-geo'                                            UNION ALL
-  SELECT 'TEST', 'iam_role',             'arn:aws:iam::667397050561:role/BURoleFor-test-667397050561-rcncr-ws5-redshift-geo'                      UNION ALL
+  SELECT 'TEST', 'bucket',               'qa-667397050561-rcncr-ws5-geo'                                            UNION ALL
+  SELECT 'TEST', 'iam_role',             'arn:aws:iam::667397050561:role/BURoleFor-qa-667397050561-rcncr-ws5-redshift-geo'                      UNION ALL
   SELECT 'TEST', 'arcgis_account_id',    '667397050561'                                                                 UNION ALL
   SELECT 'TEST', 'max_retries',          '3'                                                                            UNION ALL
   SELECT 'TEST', 'retry_backoff_seconds','300'                                                                          UNION ALL
@@ -239,9 +239,12 @@ UPDATE bdm_datos.geo_config SET valor = 'stg-453645298399-rcncr-ws5-geo'
 UPDATE bdm_datos.geo_config SET valor = 'arn:aws:iam::453645298399:role/BURoleFor-stg-453645298399-rcncr-ws5-redshift-geo'
  WHERE ambiente = 'UAT' AND parametro = 'iam_role';
 
-UPDATE bdm_datos.geo_config SET valor = 'test-667397050561-rcncr-ws5-geo'
+-- 2026-12-15 QA DATABASE: el UNLOAD GEO fallo con BURoleFor-test-... (not associated to
+-- cluster). La IaC de QA (tf_rcncr_ws5_infra, name_stage = qa) crea el par con
+-- token 'qa'. La etiqueta 'TEST' se deja: es solo la llave del SP.
+UPDATE bdm_datos.geo_config SET valor = 'qa-667397050561-rcncr-ws5-geo'
  WHERE ambiente = 'TEST' AND parametro = 'bucket';
-UPDATE bdm_datos.geo_config SET valor = 'arn:aws:iam::667397050561:role/BURoleFor-test-667397050561-rcncr-ws5-redshift-geo'
+UPDATE bdm_datos.geo_config SET valor = 'arn:aws:iam::667397050561:role/BURoleFor-qa-667397050561-rcncr-ws5-redshift-geo'
  WHERE ambiente = 'TEST' AND parametro = 'iam_role';
 
 UPDATE bdm_datos.geo_config SET valor = 'dev-647096294147-rcncr-ws5-geo'
