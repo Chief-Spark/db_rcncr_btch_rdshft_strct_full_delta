@@ -549,6 +549,29 @@ else
   ok "ningun esquema se borra"
 fi
 
+
+# ------------------------------------------------------------
+# 14. Token de ambiente correcto en buckets y roles por cuenta
+# ------------------------------------------------------------
+# POR QUE EXISTE: QA 2026-12-15. nov_config y geo_config traian para la cuenta
+# 667397050561 nombres con token 'test' (BURoleFor-test-...-redshift-unload /
+# -geo). El exportador cayo con "role ... is not associated to cluster" y el
+# UNLOAD GEO fallo en silencio (GEO no bloqueante). En DEV no se veia porque
+# solo los nombres de DEV se habian probado. Convencion medida en los apply:
+#   647096294147=dev  667397050561=qa  453645298399=stg  696708350333=pro
+# Solo mira nombres que EMPIEZAN por <token>-<cuenta> (bucket entre comillas o
+# tras s3://, o rol BURoleFor-<token>-<cuenta>) y salta comentarios.
+echo "14) token de ambiente en buckets/roles (dev/qa/stg/pro por cuenta)"
+TOK=$(grep -rnE "(['/]|BURoleFor-)[a-z]+-(647096294147|667397050561|453645298399|696708350333)-" "$ROOT" --include='*.sql' 2>/dev/null \
+  | grep -vE '^[^:]+:[0-9]+:[[:space:]]*--' \
+  | grep -vE "(['/]|BURoleFor-)(dev-647096294147|qa-667397050561|stg-453645298399|pro-696708350333)-" )
+if [ -n "$TOK" ]; then
+  bad "nombre con token que no corresponde a la cuenta (usar dev/qa/stg/pro)"
+  printf '%s\n' "$TOK" | sed 's|^|        |'
+else
+  ok "buckets y roles usan el token de su cuenta"
+fi
+
 echo
 if [ $FAIL -ne 0 ]; then echo "RESULTADO: FALLA"; exit 1; fi
 [ $WARN -ne 0 ] && echo "RESULTADO: OK (con avisos)" || echo "RESULTADO: OK"
