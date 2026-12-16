@@ -154,7 +154,7 @@ FROM (
   -- ---------- UBICACION: bloqueadas por insumo que no existe ----------
   SELECT 'NOV-UB-16', 'UBICACION', 'Media', 'CONSULTA',
          'La columna TIPO debe traer la descripcion homologada del tipo de ubicacion de direccion.',
-         'Novedad.sql:8279; BLOQUEADO: no se entrego el catalogo V_Hom_TipoUbic_Dir_Linea' UNION ALL
+         'Novedad.sql:8274 y 8279; catalogo 29b_ddl_catalogo_hom_tipoubic_dir.sql (entrega 2026-12-16): RES R, LAB L, CRR C, CCL CO; JUD y DIR sin fila salen NULL; Celular y Mail van vacios' UNION ALL
   SELECT 'NOV-UB-17', 'UBICACION', 'Media', 'CONSULTA',
          'La columna ZONA debe traer la descripcion homologada de la zona.',
          'Novedad.sql:8278; BLOQUEADO: no se entregaron V_ZONA_UBICACION ni V_Hom_Zona_Linea' UNION ALL

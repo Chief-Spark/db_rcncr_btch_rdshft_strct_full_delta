@@ -33,6 +33,7 @@
 27_ddl_catalogo_hom_tipo_pto_int.sql
 28_ddl_catalogo_tipo_pto_int.sql
 29_ddl_catalogo_actividad_econo_ciiu.sql
+29b_ddl_catalogo_hom_tipoubic_dir.sql
 30_ddl_novedades.sql
 30b_ddl_novedades_mock.sql
 31_ddl_nov_control.sql
